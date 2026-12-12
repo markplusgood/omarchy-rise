@@ -3,8 +3,6 @@
 A wake-up alarm for the Omarchy bar and terminal. Set it in a word, snooze it from the bar, and the laptop won't fall
 asleep before it rings.
 
-![Rise in the bar](preview.png)
-
 - Several alarms, each with its own days, label and sound
 - Type it the way you'd say it: `7am`, `6:45 weekdays Gym`, `+20m nap`
 - Fades in, raises a muted system volume, and puts everything back when you dismiss it
