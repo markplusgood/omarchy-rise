@@ -13,8 +13,7 @@ asleep before it rings.
 ## Install
 
 ```bash
-omarchy plugin install https://github.com/markplusgood/omarchy-rise
-omarchy plugin enable io.github.markplusgood.rise
+omarchy plugin add https://github.com/markplusgood/omarchy-rise --enable
 ```
 
 The widget goes to the right side of the bar; move it with `omarchy bar move io.github.markplusgood.rise --section center`.
@@ -24,7 +23,19 @@ For the terminal command:
 ln -s ~/.config/omarchy/plugins/io.github.markplusgood.rise/bin/rise ~/.local/bin/rise
 ```
 
-Optional: `mpv` for fade-in, folders and URLs (`sudo pacman -S mpv`). Without it Rise plays the system alarm sound.
+### Dependencies
+
+Everything Rise needs ships with Omarchy: PipeWire (`pw-play`, `wpctl`), systemd (`systemd-inhibit`, `busctl`), GLib (`gdbus`) and
+Python 3 for the `rise` command. Optional: `mpv` for fade-in, folders and URLs (`sudo pacman -S mpv`). Without it Rise
+plays the system alarm sound.
+
+### Remove
+
+```bash
+omarchy plugin remove io.github.markplusgood.rise
+rm -f ~/.local/bin/rise
+rm -rf ~/.config/rise ~/.local/state/rise   # optional: your alarms, copied sounds and state
+```
 
 ## Use
 
