@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+
+# Claude Code session transcripts: personal, keep out of the public repo.
+docs/sessions/
+
+# Drafts for upstream Omarchy proposals; not part of the plugin.
+docs/upstream/

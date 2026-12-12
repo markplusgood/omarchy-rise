@@ -1,0 +1,9 @@
+// Rise entries for the Omarchy menu. Merge these keys into
+// ~/.config/omarchy/extensions/omarchy-menu.jsonc (it reloads on save).
+{
+  "rise": { "icon": "󰀠", "label": "Rise", "description": "Wake-up alarms" },
+  "rise.open": { "icon": "󰀠", "label": "Alarms", "action": "omarchy-shell io.github.markplusgood.rise.popup open" },
+  "rise.weekdays": { "icon": "󰀠", "label": "7:00 on weekdays", "action": "omarchy-shell io.github.markplusgood.rise add '7:00 weekdays'" },
+  "rise.nap": { "icon": "󰒲", "label": "Nap 20 min", "action": "omarchy-shell io.github.markplusgood.rise add '+20m Nap'" },
+  "rise.skip": { "icon": "󰒭", "label": "Skip the next alarm", "action": "omarchy-shell io.github.markplusgood.rise skip ''" }
+}

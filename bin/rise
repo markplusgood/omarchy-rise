@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Rise terminal client.
+
+The alarms live in the Omarchy shell (the Rise plugin's service); this client
+sets and controls them over the plugin's IPC target. Parsing of times and
+days happens in the service, so the terminal and the bar's add field accept
+exactly the same things.
+
+    rise                              list alarms and what rings next
+    rise 7am [days...] [label...]     add an alarm: rise 6:45 weekdays Gym
+    rise +20m [label...]              a one-off alarm in 20 minutes
+    rise 7am ~/Music/song.mp3         with a sound: a file (Rise keeps a copy), folder,
+                                      URL, or builtin/bell.oga, digital, chimes, clock-radio
+    rise next | list | status --json
+    rise on|off|toggle [N|ID]         N is the number shown by `rise list`
+    rise skip [N|ID]                  skip the next ring of a repeating alarm
+    rise rm N|ID
+    rise snooze | dismiss | test [SOUND] | open
+"""
+
+import argparse
+import filecmp
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+TARGET = "io.github.markplusgood.rise"
+POPUP = TARGET + ".popup"
+
+COMMANDS = {"list", "ls", "next", "status", "on", "enable", "off", "disable", "toggle", "skip", "rm", "remove",
+            "delete", "snooze", "dismiss", "stop", "test", "open", "help"}
+
+
+class Colors:
+    GREEN = "\x1b[92m"
+    YELLOW = "\x1b[93m"
+    RED = "\x1b[91m"
+    DIM = "\x1b[2m"
+    BOLD = "\x1b[1m"
+    ENDC = "\x1b[0m"
+
+
+def paint(text, color, on):
+    return color + text + Colors.ENDC if on else text
+
+
+class ShellError(Exception):
+    """omarchy-shell is missing, down, or the plugin is not enabled."""
+
+
+# ------------------------------------------------------------------ IPC
+
+
+def omarchy_shell():
+    base = os.environ.get("OMARCHY_PATH", "/usr/share/omarchy")
+    path = os.path.join(base, "bin", "omarchy-shell")
+    return path if os.path.exists(path) else shutil.which("omarchy-shell")
+
+
+def default_runner(args, timeout=4):
+    exe = omarchy_shell()
+    if not exe:
+        raise ShellError("omarchy-shell not found. Is this Omarchy 4?")
+    try:
+        out = subprocess.run([exe] + args, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise ShellError("omarchy-shell is not responding.")
+    text = (out.stdout or "").strip()
+    err = (out.stderr or "").strip()
+    if out.returncode != 0 or text in ("Target not found.", "Function not found."):
+        msg = err or text or "omarchy-shell is not running."
+        if "Target not found" in msg:
+            msg = "Rise is not enabled. Run: omarchy plugin enable " + TARGET
+        raise ShellError(msg)
+    return text
+
+
+class Client:
+    def __init__(self, runner=default_runner):
+        self.runner = runner
+
+    def call(self, fn, arg=None, target=TARGET):
+        args = [target, fn] if arg is None else [target, fn, arg]
+        text = self.runner(args)
+        if text == "":
+            return {"ok": True}
+        try:
+            return json.loads(text)
+        except ValueError:
+            return {"ok": text == "ok", "raw": text}
+
+    def status(self):
+        return self.call("status")
+
+
+# ------------------------------------------------------------ helpers
+
+
+def resolve(client, ref):
+    """An alarm id from a list number, an id, or (empty) the only alarm."""
+    rows = client.status().get("alarms", [])
+    if ref in (None, ""):
+        if len(rows) == 1:
+            return rows[0]["id"]
+        if not rows:
+            raise SystemExit("No alarms. Add one: rise 7am")
+        raise SystemExit("Which one? Give a number from `rise list`.")
+    if ref.isdigit() and 1 <= int(ref) <= len(rows) and not any(r["id"] == ref for r in rows):
+        return rows[int(ref) - 1]["id"]
+    for r in rows:
+        if r["id"] == ref:
+            return ref
+    raise SystemExit("No alarm %s. See `rise list`." % ref)
+
+
+def row_line(n, row, color):
+    mark = paint("●", Colors.GREEN, color) if row.get("enabled") else paint("○", Colors.DIM, color)
+    label = (row.get("label") + " · ") if row.get("label") else ""
+    head = "%s %2d  %s  %s%s" % (mark, n, paint(row.get("clock", ""), Colors.BOLD, color), label, row.get("daysText", ""))
+    return head + "  " + paint(row.get("nextText", ""), Colors.DIM, color) + paint("  [" + row["id"] + "]", Colors.DIM, color)
+
+
+def print_list(status, color):
+    ring = status.get("ring")
+    if ring:
+        who = ring.get("label") or "Alarm"
+        if ring.get("phase") == "ringing":
+            print(paint("🔔 %s is ringing. rise snooze · rise dismiss" % who, Colors.YELLOW, color))
+        else:
+            print(paint("💤 %s snoozed, rings again in %s" % (who, mmss(ring.get("remainingMs", 0))), Colors.YELLOW, color))
+    rows = status.get("alarms", [])
+    if not rows:
+        print("No alarms. Add one: rise 7am · rise 6:45 weekdays Gym · rise +20m")
+    for i, r in enumerate(rows, 1):
+        print(row_line(i, r, color))
+    if status.get("configError"):
+        print(paint(status["configError"], Colors.RED, color), file=sys.stderr)
+    if rows:
+        print(paint(status.get("status", ""), Colors.DIM, color))
+
+
+def mmss(ms):
+    s = max(0, int((ms + 999) // 1000))
+    return "%d:%02d" % (s // 60, s % 60)
+
+
+def print_next(status):
+    n = status.get("next")
+    if not n:
+        print("No alarm set.")
+        return 1
+    label = (n.get("label") + " ") if n.get("label") else ""
+    print("%s%s %s · in %s" % (label, n["day"], n["clock"], n["inText"]))
+    return 0
+
+
+def report(out, ok_text):
+    if not out.get("ok"):
+        raise SystemExit(out.get("error") or "Rise said no.")
+    if ok_text:
+        print(ok_text)
+    return 0
+
+
+def added_text(out):
+    a = out.get("alarm") or {}
+    label = (a.get("label") + " · ") if a.get("label") else ""
+    return "⏰ %s%s %s — %s" % (label, a.get("clock", ""), a.get("daysText", ""), a.get("nextText", ""))
+
+
+def looks_like_sound(token):
+    return "/" in token or token.startswith("~") or "://" in token or os.path.splitext(token)[1].lower() in (
+        ".mp3", ".ogg", ".oga", ".opus", ".flac", ".wav", ".m4a", ".aac", ".m3u", ".m3u8", ".pls")
+
+
+def sound_arg(token):
+    if "://" in token or token.startswith(("builtin/", "user/")):
+        return token
+    path = os.path.abspath(os.path.expanduser(token))
+    if not os.path.exists(path):
+        raise SystemExit("No such file: " + token)
+    return path
+
+
+def sounds_dir():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "rise", "sounds")
+
+
+def import_sound(path, dest_dir=None):
+    """Copy a sound file into Rise's folder and return its `user/` reference,
+    so the alarm keeps working when the original moves. Same rules as the
+    popup's + button: the same file is reused, a clash gets "-2"."""
+    if not os.path.isfile(path):
+        return path  # folders (playlists) and URLs are used where they are
+    dest_dir = dest_dir or sounds_dir()
+    os.makedirs(dest_dir, exist_ok=True)
+    base = os.path.basename(path)
+    stem, ext = os.path.splitext(base)
+    name, n = base, 2
+    while os.path.exists(os.path.join(dest_dir, name)) and not filecmp.cmp(path, os.path.join(dest_dir, name), shallow=False):
+        name = "%s-%d%s" % (stem, n, ext)
+        n += 1
+    dest = os.path.join(dest_dir, name)
+    if not os.path.exists(dest):
+        tmp = os.path.join(dest_dir, "." + name + ".part")
+        shutil.copyfile(path, tmp)
+        os.replace(tmp, dest)
+    return "user/" + name
+
+
+# --------------------------------------------------------------- main
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="rise", description="Wake-up alarms for Omarchy.",
+                                epilog="Examples: rise 7am · rise 6:45 weekdays Gym · rise +20m nap · rise off 2")
+    p.add_argument("words", nargs="*", help="a command, or an alarm: TIME [DAYS...] [LABEL...] [SOUND]")
+    p.add_argument("-l", "--label", help="label for a new alarm")
+    p.add_argument("-s", "--sound", help="sound for a new alarm: a file (copied into Rise), folder, URL or builtin/NAME.oga")
+    p.add_argument("--json", action="store_true", help="print raw JSON (status, list)")
+    return p
+
+
+def main(argv=None, client=None):
+    args = build_parser().parse_args(argv)
+    client = client or Client()
+    color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    words = args.words
+    cmd = words[0].lower() if words else "list"
+    rest = words[1:]
+
+    try:
+        if cmd == "help":
+            print(__doc__.strip())
+            return 0
+        if cmd in ("list", "ls", "status"):
+            st = client.status()
+            if args.json:
+                print(json.dumps(st, indent=2))
+            else:
+                print_list(st, color)
+            return 0
+        if cmd == "next":
+            return print_next(client.status())
+        if cmd in ("on", "enable"):
+            return report(client.call("enable", resolve(client, rest[0] if rest else "")), "On.")
+        if cmd in ("off", "disable", "stop"):
+            st = client.status()
+            # `off` with nothing named stops what is ringing first, as the
+            # old `alarm off` did.
+            if st.get("ring") and not rest:
+                return report(client.call("dismiss"), "Dismissed.")
+            if cmd == "stop":
+                raise SystemExit("Nothing is ringing.")
+            return report(client.call("disable", resolve(client, rest[0] if rest else "")), "Off.")
+        if cmd == "toggle":
+            return report(client.call("toggle", resolve(client, rest[0] if rest else "")), "")
+        if cmd == "skip":
+            ref = rest[0] if rest else ""
+            out = client.call("skip", resolve(client, ref) if ref else "")
+            report(out, "")
+            a = out.get("alarm") or {}
+            print(("Skipping the next one. " if out.get("skipped") else "Not skipping. ") + a.get("nextText", ""))
+            return 0
+        if cmd in ("rm", "remove", "delete"):
+            if not rest:
+                raise SystemExit("Which one? rise rm N (see rise list)")
+            return report(client.call("remove", resolve(client, rest[0])), "Removed.")
+        if cmd == "snooze":
+            out = client.call("snooze")
+            return report(out, "Snoozed.")
+        if cmd == "dismiss":
+            return report(client.call("dismiss"), "Dismissed.")
+        if cmd == "test":
+            return report(client.call("test", sound_arg(rest[0]) if rest else ""), "Ringing for a few seconds…")
+        if cmd == "open":
+            client.call("toggle", None, POPUP)
+            return 0
+
+        # Anything else is a new alarm.
+        tokens = list(words)
+        sound = sound_arg(args.sound) if args.sound else ""
+        if not sound and len(tokens) > 1 and looks_like_sound(tokens[-1]):
+            sound = sound_arg(tokens.pop())
+        if sound.startswith("/"):
+            sound = import_sound(sound)
+        payload = {"text": " ".join(tokens)}
+        if args.label:
+            payload["label"] = args.label
+        if sound:
+            payload["sound"] = sound
+        out = client.call("add", json.dumps(payload))
+        return report(out, added_text(out))
+    except ShellError as e:
+        print("rise: " + str(e), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SystemExit as e:
+        if isinstance(e.code, str):
+            print("rise: " + e.code, file=sys.stderr)
+            sys.exit(1)
+        raise
+    except KeyboardInterrupt:
+        sys.exit(130)

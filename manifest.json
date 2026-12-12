@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.markplusgood.rise",
+  "name": "Rise",
+  "version": "1.0.0",
+  "author": "Markos (markplusgood)",
+  "license": "MIT",
+  "description": "A wake-up alarm in your bar and terminal. Repeating alarms, snooze, fade-in, and it keeps the laptop from sleeping until the alarm has rung.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Rise",
+    "description": "Wake-up alarms with repeat days, snooze and fade-in",
+    "category": "Time",
+    "aliases": [
+      "alarm",
+      "alarm clock",
+      "wake",
+      "wake up",
+      "morning"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "center",
+    "defaults": {
+      "sound": "",
+      "volume": 70,
+      "fadeSeconds": 30,
+      "minVolume": 40,
+      "snoozeMinutes": 9,
+      "ringMinutes": 10,
+      "graceMinutes": 30,
+      "barFace": "time",
+      "hideWhenIdle": false,
+      "clock": "24h",
+      "notifications": true,
+      "ringCommand": ""
+    },
+    "schema": [
+      {
+        "key": "sound",
+        "type": "string",
+        "label": "Default sound: builtin/bell.oga (empty), builtin/digital.oga, builtin/chimes.oga, builtin/clock-radio.oga, user/<file> from ~/.config/rise/sounds, or a path, folder or URL",
+        "defaultValue": ""
+      },
+      {
+        "key": "volume",
+        "type": "integer",
+        "label": "Alarm volume, percent of the player's volume",
+        "min": 1,
+        "max": 130,
+        "step": 5,
+        "defaultValue": 70
+      },
+      {
+        "key": "fadeSeconds",
+        "type": "integer",
+        "label": "Fade in over N seconds (0: full volume at once)",
+        "min": 0,
+        "max": 600,
+        "step": 5,
+        "defaultValue": 30
+      },
+      {
+        "key": "minVolume",
+        "type": "integer",
+        "label": "When it rings, unmute and raise the system volume to at least N% (0: leave it alone)",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "defaultValue": 40
+      },
+      {
+        "key": "snoozeMinutes",
+        "type": "integer",
+        "label": "Snooze for N minutes",
+        "min": 1,
+        "max": 60,
+        "step": 1,
+        "defaultValue": 9
+      },
+      {
+        "key": "ringMinutes",
+        "type": "integer",
+        "label": "Stop ringing after N minutes with no answer",
+        "min": 1,
+        "max": 120,
+        "step": 1,
+        "defaultValue": 10
+      },
+      {
+        "key": "graceMinutes",
+        "type": "integer",
+        "label": "Ring late after a suspend if the alarm is at most N minutes overdue (later: a missed-alarm notice)",
+        "min": 0,
+        "max": 720,
+        "step": 5,
+        "defaultValue": 30
+      },
+      {
+        "key": "barFace",
+        "type": "enum",
+        "label": "Bar shows: time of the next alarm, countdown to it, or the icon only",
+        "options": [
+          "time",
+          "countdown",
+          "icon"
+        ],
+        "defaultValue": "time"
+      },
+      {
+        "key": "hideWhenIdle",
+        "type": "boolean",
+        "label": "Hide the bar icon when no alarm is set",
+        "defaultValue": false
+      },
+      {
+        "key": "clock",
+        "type": "enum",
+        "label": "Clock format",
+        "options": [
+          "24h",
+          "12h"
+        ],
+        "defaultValue": "24h"
+      },
+      {
+        "key": "notifications",
+        "type": "boolean",
+        "label": "Desktop notifications",
+        "defaultValue": true
+      },
+      {
+        "key": "ringCommand",
+        "type": "string",
+        "label": "Advanced: a shell command to run instead of the sound (gets RISE_LABEL, RISE_TIME; killed on dismiss)",
+        "defaultValue": ""
+      }
+    ]
+  }
+}

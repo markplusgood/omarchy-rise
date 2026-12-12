@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Unit tests, the manifest against the installed shell, and Qt 6 qmllint with
+# the shell's qs.* modules on the import path.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+node test/model.test.js
+python3 -I -m unittest discover -s test -p 'test_*.py' -q
+bash -n dev-sync run-tests
+
+if command -v luac >/dev/null; then luac -p mpv/rise-fade.lua && echo "lua: ok"; fi
+
+if command -v omarchy >/dev/null; then
+  omarchy plugin validate .
+  echo "omarchy plugin validate: ok"
+else
+  echo "no omarchy command, skipping omarchy plugin validate" >&2
+fi
+
+qmllint=/usr/lib/qt6/bin/qmllint
+shell_dir="${OMARCHY_PATH:-/usr/share/omarchy}/shell"
+if [ -x "$qmllint" ] && [ -d "$shell_dir/Commons" ]; then
+  lint_root="$(mktemp -d)"
+  trap 'rm -rf "$lint_root"' EXIT
+  mkdir "$lint_root/qs"
+  for module in Commons Ui services; do ln -s "$shell_dir/$module" "$lint_root/qs/$module"; done
+  "$qmllint" -I "$lint_root" ./*.qml components/*.qml > "$lint_root/lint.log" 2>&1 || true
+  # Shell-owned noise: Style and the bar group members in untyped QtObjects,
+  # and QsWindow.window is a QObject.
+  findings="$(grep -E '^(Warning|Error)' "$lint_root/lint.log" \
+    | grep -vE 'not found on type "QObject"|Type PanelWindow is not creatable' || true)"
+  if [ -n "$findings" ]; then
+    printf '%s\n' "$findings" >&2
+    echo "qmllint: warnings above" >&2
+    exit 1
+  fi
+  echo "qmllint: clean"
+else
+  echo "no Qt 6 qmllint or Omarchy shell, skipping qmllint" >&2
+fi

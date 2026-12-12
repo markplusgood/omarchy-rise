@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Copy the working tree into the shell's plugin directory. Saving there
+# hot-reloads plugin code. The installed copy is a plain folder, not a git
+# checkout, so `omarchy plugin update` leaves it alone.
+set -euo pipefail
+cd "$(dirname "$0")"
+id=$(jq -r .id manifest.json)
+dest="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/$id"
+mkdir -p "$dest"
+rsync -a --delete --exclude .git --exclude test --exclude tools --exclude docs --exclude AGENTS.md --exclude CLAUDE.md --exclude '__pycache__' ./ "$dest/"
+echo "synced to $dest"
