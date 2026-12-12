@@ -210,18 +210,6 @@ Panel {
     }
   }
 
-  // Settings are this widget's inline entry in shell.json. Write the whole
-  // entry back (the host replaces it), then hand it to the service.
-  function saveSettings(patch) {
-    var entry = { id: root.moduleName }
-    for (var k in root.settings) if (k !== "id") entry[k] = root.settings[k]
-    for (var p in patch) entry[p] = patch[p]
-    root.settings = entry
-    if (root.bar && root.bar.shell && typeof root.bar.shell.updateEntryInline === "function")
-      root.bar.shell.updateEntryInline(root.moduleName, entry)
-    if (root.service) root.service.applySettings(entry)
-  }
-
   // ----------------------------------------------------------- bar clicks
 
   function rightClick() {

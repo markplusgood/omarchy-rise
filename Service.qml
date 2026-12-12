@@ -288,6 +288,9 @@ Item {
 
   function writeAlarms(list) {
     root.alarms = list
+    // A file that doesn't parse is the user's work in progress: keep the
+    // change in memory (a used-up one-shot switching off) and leave it alone.
+    if (root.configError) return
     alarmsFile.setText(Model.serializeAlarms(list))
   }
 
