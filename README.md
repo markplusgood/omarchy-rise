@@ -19,7 +19,7 @@ omarchy plugin install https://github.com/markplusgood/omarchy-rise
 omarchy plugin enable io.github.markplusgood.rise
 ```
 
-The widget goes to the center of the bar; move it with `omarchy bar move io.github.markplusgood.rise --section right`.
+The widget goes to the right side of the bar; move it with `omarchy bar move io.github.markplusgood.rise --section center`.
 For the terminal command:
 
 ```bash
@@ -32,8 +32,8 @@ Optional: `mpv` for fade-in, folders and URLs (`sudo pacman -S mpv`). Without it
 
 ### In the bar
 
-The icon is dim when nothing is set and shows the next alarm when one is (`󰀠 07:00`). A snoozed alarm counts down;
-a ringing one pulses.
+The bar shows just a clock icon: bright when an alarm is set, dim when every alarm is off. Hover it and the next
+alarm's time slides out beside it (`󰀠 07:00`). A snoozed alarm keeps its countdown out; a ringing one pulses.
 
 | | Left click | Right click | Middle click |
 |---|---|---|---|
@@ -113,7 +113,7 @@ Open the widget's settings in the shell, or edit its entry in `~/.config/omarchy
 | `snoozeMinutes` | `9` | snooze length |
 | `ringMinutes` | `10` | stop ringing after this long with no answer and leave a missed-alarm notice |
 | `graceMinutes` | `30` | after a suspend, an alarm at most this late still rings; older ones only notify |
-| `barFace` | `time` | `time` of the next alarm, `countdown` to it, or `icon` only |
+| `barFace` | `time` | what slides out on hover: the `time` of the next alarm, the `countdown` to it, or nothing (`icon`) |
 | `hideWhenIdle` | `false` | hide the icon when no alarm is set |
 | `clock` | `24h` | `24h` or `12h` |
 | `notifications` | `true` | desktop notifications (ringing, snoozed, missed) |

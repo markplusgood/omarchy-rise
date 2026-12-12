@@ -656,21 +656,23 @@ function summary(alarms, state, now, settings) {
   }
 }
 
-// The bar face: { text, tone, tooltip }. Tones: idle, armed, snoozed, ringing.
+// The bar face: { glyph, detail, pinned, tone, tooltip }. Tones: idle, armed,
+// snoozed, ringing. The bar shows the glyph and slides the detail out beside it
+// on hover, or keeps it out while pinned (a snooze countdown, a ringing alarm).
 function face(sum, settings, vertical) {
   var cfg = settings || normalizeSettings({})
   var ring = sum.ring
   var hint
   if (ring && ring.phase === "ringing") {
     return {
-      text: vertical ? GLYPH_BELL : GLYPH_BELL + " " + (ring.test ? "Test" : ring.clock),
+      glyph: GLYPH_BELL, detail: vertical ? "" : (ring.test ? "Test" : ring.clock), pinned: true,
       tone: "ringing",
       tooltip: (ring.label || "Alarm") + (ring.test ? "" : " · " + ring.clock) + "\nMiddle: snooze · Right: dismiss · Left: open"
     }
   }
   if (ring && ring.phase === "snoozed") {
     return {
-      text: vertical ? GLYPH_SNOOZE : GLYPH_SNOOZE + " " + formatCountdown(ring.remainingMs),
+      glyph: GLYPH_SNOOZE, detail: vertical ? "" : formatCountdown(ring.remainingMs), pinned: true,
       tone: "snoozed",
       tooltip: (ring.label || "Alarm") + " snoozed · rings again in " + formatCountdown(ring.remainingMs)
         + "\nRight: dismiss · Left: open"
@@ -684,7 +686,7 @@ function face(sum, settings, vertical) {
     for (var i = 0; i < sum.alarms.length; i++) if (sum.alarms[i].id === next.id) row = sum.alarms[i]
     if (row && row.repeating) hint += " · Right: skip " + next.day + "'s"
     return {
-      text: vertical || body === "" ? GLYPH : GLYPH + " " + body,
+      glyph: GLYPH, detail: vertical ? "" : body, pinned: false,
       tone: "armed",
       tooltip: "Next: " + next.day + " " + next.clock + (next.label ? " · " + next.label : "") + "\nin " + next.inText
         + skippedNote(sum) + "\n" + hint
@@ -692,7 +694,7 @@ function face(sum, settings, vertical) {
   }
   var anyOff = sum.alarms.length > 0
   return {
-    text: cfg.hideWhenIdle ? "" : (anyOff ? GLYPH_OFF : GLYPH),
+    glyph: cfg.hideWhenIdle ? "" : GLYPH, detail: "", pinned: false,
     tone: "idle",
     tooltip: (anyOff ? "All alarms are off" : "No alarms") + "\nLeft: open · or run: rise 7am"
   }

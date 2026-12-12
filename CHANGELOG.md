@@ -18,6 +18,8 @@ First release as an Omarchy 4 plugin.
 - Alarms in a hand-editable `~/.config/rise/alarms.json`, applied live. A broken file is reported and never
   overwritten.
 - State survives shell restarts: a snooze, a ringing alarm and skips carry on.
+- A quiet bar face on the right of the bar: one clock icon, bright while an alarm is set and dim when all are off.
+  The next alarm's time slides out on hover; a snooze countdown and a ringing alarm stay visible.
 
 ### Before 1.0
 

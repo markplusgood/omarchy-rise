@@ -27,7 +27,7 @@
       "morning"
     ],
     "allowMultiple": false,
-    "defaultSection": "center",
+    "defaultSection": "right",
     "defaults": {
       "sound": "",
       "volume": 70,
@@ -106,7 +106,7 @@
       {
         "key": "barFace",
         "type": "enum",
-        "label": "Bar shows: time of the next alarm, countdown to it, or the icon only",
+        "label": "On hover, show the time of the next alarm, the countdown to it, or nothing (icon only)",
         "options": [
           "time",
           "countdown",

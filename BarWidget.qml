@@ -72,12 +72,12 @@ Panel {
   function toneColor(tone) {
     switch (tone) {
     case "ringing": return root.urgent
-    case "snoozed": case "armed": return root.accent
+    case "snoozed": return root.accent
     }
     return root.bar ? root.bar.barForeground : root.foreground
   }
 
-  visible: root.face.text !== ""
+  visible: root.face.glyph !== ""
   implicitWidth: root.visible ? button.implicitWidth : 0
   implicitHeight: button.implicitHeight
 
@@ -280,11 +280,59 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.face.text
+    // The button keeps its clicks, tooltip and hover; the label is drawn below
+    // so the time can slide out to the right of the icon.
+    text: root.face.glyph + root.face.detail
+    labelVisible: false
+    fixedWidth: root.vertical ? -1
+      : button.scaledHorizontalMargin * 2 + glyphLabel.implicitWidth + button.reveal * (button.detailGap + detailLabel.implicitWidth)
     foreground: root.toneColor(root.face.tone)
     useActiveColor: false
     dimmed: root.face.tone === "idle"
     tooltipText: root.face.tooltip
+
+    readonly property real detailGap: Style.spaceReal(5)
+    // 0: icon only, 1: the time fully out. Pinned (snoozed, ringing) stays out.
+    property real reveal: root.face.detail !== "" && (root.face.pinned || button.tooltipHovered) ? 1 : 0
+    Behavior on reveal {
+      NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+    }
+
+    Text {
+      id: glyphLabel
+      textFormat: Text.PlainText
+      anchors.verticalCenter: parent.verticalCenter
+      x: root.vertical ? (parent.width - width) / 2 : button.scaledHorizontalMargin
+      text: root.face.glyph
+      color: button.foreground
+      font.family: button.fontFamily
+      font.pixelSize: button.fontSize
+      renderType: Text.NativeRendering
+      Behavior on color { ColorAnimation { duration: 160 } }
+    }
+
+    Item {
+      anchors.left: glyphLabel.right
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      width: button.reveal * (button.detailGap + detailLabel.implicitWidth)
+      clip: true
+      visible: width > 0
+
+      Text {
+        id: detailLabel
+        textFormat: Text.PlainText
+        anchors.verticalCenter: parent.verticalCenter
+        x: button.detailGap - (1 - button.reveal) * implicitWidth * 0.5
+        opacity: button.reveal
+        text: root.face.detail
+        color: button.foreground
+        font.family: button.fontFamily
+        font.pixelSize: button.fontSize
+        renderType: Text.NativeRendering
+        Behavior on color { ColorAnimation { duration: 160 } }
+      }
+    }
     onPressed: function (code) {
       if (code === Qt.RightButton) root.rightClick()
       else if (code === Qt.MiddleButton) root.middleClick()
