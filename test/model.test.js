@@ -466,6 +466,18 @@ run("a picked sound is copied, reused, and never overwritten", () => {
   fs.rmSync(d + "/a", { recursive: true })
   assert.equal(fs.readFileSync(d + "/cfg/sounds/wake up.mp3", "utf8"), "first", "survives the original")
   assert.throws(() => imp(d + "/nope.mp3"))
+
+  // A symlink planted at the target name is skipped, never written through.
+  fs.writeFileSync(d + "/victim", "keep")
+  fs.symlinkSync(d + "/victim", d + "/cfg/sounds/bell.ogg")
+  fs.writeFileSync(d + "/bell.ogg", "ring")
+  assert.equal(imp(d + "/bell.ogg"), "user/bell-2.ogg")
+  assert.equal(fs.readFileSync(d + "/victim", "utf8"), "keep")
+  // Over the size cap: refused, nothing left behind.
+  const big = M.importSoundCommand(d + "/bell.ogg", d + "/cfg"); big[big.length - 1] = "3"
+  assert.throws(() => cp.execFileSync(big[0], big.slice(1), { stdio: "ignore" }))
+  assert.deepEqual(fs.readdirSync(d + "/cfg/sounds").filter(f => f.startsWith(".")), [], "no staging files left")
+  assert.equal(M.MAX_SOUND_BYTES, 256 * 1024 * 1024)
   fs.rmSync(d, { recursive: true })
 })
 

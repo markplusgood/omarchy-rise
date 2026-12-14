@@ -101,6 +101,21 @@ class AddTests(unittest.TestCase):
             self.assertEqual(cli.import_sound(a, dest), "user/x.ogg")
             self.assertEqual(cli.import_sound(b, dest), "user/x-2.ogg")
             self.assertEqual(cli.import_sound(d, dest), d, "a folder stays where it is")
+            # A symlink planted at the target name is skipped, never written through.
+            victim = os.path.join(d, "victim")
+            with open(victim, "w") as f:
+                f.write("keep")
+            os.symlink(victim, os.path.join(dest, "y.ogg"))
+            y = os.path.join(d, "a", "y.ogg")
+            with open(y, "w") as f:
+                f.write("ring")
+            self.assertEqual(cli.import_sound(y, dest), "user/y-2.ogg")
+            with open(victim) as f:
+                self.assertEqual(f.read(), "keep")
+            # Over the size cap: refused, nothing left behind.
+            with self.assertRaises(SystemExit):
+                cli.import_sound(y, dest, max_bytes=3)
+            self.assertEqual([n for n in os.listdir(dest) if n.startswith(".")], [])
 
     def test_builtin_sound_by_name(self):
         shell = FakeShell()

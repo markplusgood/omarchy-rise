@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 TARGET = "io.github.markplusgood.rise"
 POPUP = TARGET + ".popup"
@@ -189,25 +190,51 @@ def sounds_dir():
     return os.path.join(base, "rise", "sounds")
 
 
-def import_sound(path, dest_dir=None):
+MAX_SOUND_BYTES = 256 * 1024 * 1024
+
+
+def import_sound(path, dest_dir=None, max_bytes=MAX_SOUND_BYTES):
     """Copy a sound file into Rise's folder and return its `user/` reference,
     so the alarm keeps working when the original moves. Same rules as the
-    popup's + button: the same file is reused, a clash gets "-2"."""
+    popup's + button: the same file is reused, a clash gets "-2". The copy is
+    staged in a fresh mkstemp file and published with os.link, which never
+    follows or replaces an existing entry."""
     if not os.path.isfile(path):
         return path  # folders (playlists) and URLs are used where they are
+    too_big = "Sound file is larger than %d MB: %s" % (max_bytes // 1048576, path)
+    if os.path.getsize(path) > max_bytes:
+        raise SystemExit(too_big)
     dest_dir = dest_dir or sounds_dir()
     os.makedirs(dest_dir, exist_ok=True)
-    base = os.path.basename(path)
-    stem, ext = os.path.splitext(base)
-    name, n = base, 2
-    while os.path.exists(os.path.join(dest_dir, name)) and not filecmp.cmp(path, os.path.join(dest_dir, name), shallow=False):
-        name = "%s-%d%s" % (stem, n, ext)
-        n += 1
-    dest = os.path.join(dest_dir, name)
-    if not os.path.exists(dest):
-        tmp = os.path.join(dest_dir, "." + name + ".part")
-        shutil.copyfile(path, tmp)
-        os.replace(tmp, dest)
+    fd, tmp = tempfile.mkstemp(prefix=".import.", dir=dest_dir)
+    try:
+        copied = 0
+        with os.fdopen(fd, "wb") as out, open(path, "rb") as src:
+            while True:
+                chunk = src.read(1 << 20)
+                if not chunk:
+                    break
+                copied += len(chunk)
+                if copied > max_bytes:
+                    raise SystemExit(too_big)
+                out.write(chunk)
+        base = os.path.basename(path)
+        stem, ext = os.path.splitext(base)
+        name, n = base, 2
+        while True:
+            dest = os.path.join(dest_dir, name)
+            try:
+                os.link(tmp, dest)
+                break
+            except FileExistsError:
+                if os.path.isfile(dest) and not os.path.islink(dest) and filecmp.cmp(tmp, dest, shallow=False):
+                    break
+            if n > 999:
+                raise SystemExit("Too many files named " + base)
+            name = "%s-%d%s" % (stem, n, ext)
+            n += 1
+    finally:
+        os.unlink(tmp)
     return "user/" + name
 
 

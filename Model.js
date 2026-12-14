@@ -848,20 +848,35 @@ function soundOptions(userFiles, current, defaultRef) {
 
 // Copies a picked file into the user's sound folder and prints its
 // reference. The same file picked twice is reused; a different file with a
-// taken name gets "-2", "-3".
+// taken name gets "-2", "-3". The copy is staged in a fresh mktemp file and
+// published with link(2), which never follows or replaces an existing entry,
+// so a symlink or a concurrent import can't redirect or clobber anything.
+var MAX_SOUND_BYTES = 256 * 1024 * 1024
 var IMPORT_SCRIPT = [
-  'src=$1; dir=$2',
+  'src=$1; dir=$2; max=$3',
   '[ -f "$src" ] || { echo "Not a file: $src" >&2; exit 1; }',
+  'size=$(stat -L -c %s -- "$src") || exit 1',
+  '[ "$size" -le "$max" ] || { echo "Larger than $((max / 1048576)) MB: $src" >&2; exit 1; }',
   'mkdir -p -- "$dir" || exit 1',
+  'tmp=$(mktemp -- "$dir/.import.XXXXXXXX") || exit 1',
+  'trap \'rm -f -- "$tmp"\' EXIT',
+  'head -c "$((max + 1))" -- "$src" > "$tmp" || exit 1',
+  '[ "$(stat -c %s -- "$tmp")" -le "$max" ] || { echo "Larger than $((max / 1048576)) MB: $src" >&2; exit 1; }',
   'base=${src##*/}; stem=${base%.*}; [ -n "$stem" ] || stem=$base; ext=${base#"$stem"}',
   'name=$base; i=2',
-  'while [ -e "$dir/$name" ] && ! cmp -s -- "$src" "$dir/$name"; do name="$stem-$i$ext"; i=$((i + 1)); done',
-  'if [ ! -e "$dir/$name" ]; then cp -- "$src" "$dir/.$name.part" && mv -- "$dir/.$name.part" "$dir/$name" || exit 1; fi',
+  'while :; do',
+  '  dest=$dir/$name',
+  '  ln -T -- "$tmp" "$dest" 2>/dev/null && break',
+  '  [ -e "$dest" ] || [ -L "$dest" ] || { echo "Could not save $dest" >&2; exit 1; }',
+  '  [ -f "$dest" ] && [ ! -L "$dest" ] && cmp -s -- "$tmp" "$dest" && break',
+  '  [ "$i" -le 999 ] || { echo "Too many files named $base" >&2; exit 1; }',
+  '  name="$stem-$i$ext"; i=$((i + 1))',
+  'done',
   'printf "user/%s\\n" "$name"'
 ].join("\n")
 
 function importSoundCommand(src, configDir) {
-  return ["bash", "-c", IMPORT_SCRIPT, "rise-import", src, configDir + "/sounds"]
+  return ["bash", "-c", IMPORT_SCRIPT, "rise-import", src, configDir + "/sounds", String(MAX_SOUND_BYTES)]
 }
 
 // The command that makes noise while ringing. mpv plays files, folders,
@@ -916,7 +931,7 @@ if (typeof module !== "undefined") {
     notifyCommand: notifyCommand,
     BUILTIN_SOUNDS: BUILTIN_SOUNDS, DEFAULT_ALARM_SOUND: DEFAULT_ALARM_SOUND, AUDIO_EXTENSIONS: AUDIO_EXTENSIONS,
     resolveSound: resolveSound, isAudioFile: isAudioFile, soundLabel: soundLabel, soundOptions: soundOptions,
-    importSoundCommand: importSoundCommand, parseNotifyId: parseNotifyId, parseNoteSignal: parseNoteSignal, noteReaction: noteReaction,
+    importSoundCommand: importSoundCommand, MAX_SOUND_BYTES: MAX_SOUND_BYTES, parseNotifyId: parseNotifyId, parseNoteSignal: parseNoteSignal, noteReaction: noteReaction,
     playerCommand: playerCommand, parseWpctl: parseWpctl, volumeBoostArgs: volumeBoostArgs,
     volumeRestoreArgs: volumeRestoreArgs
   }
