@@ -26,7 +26,7 @@ ln -s ~/.config/omarchy/plugins/io.github.markplusgood.rise/bin/rise ~/.local/bi
 ### Dependencies
 
 Everything Rise needs ships with Omarchy: PipeWire (`pw-play`, `wpctl`), systemd (`systemd-inhibit`, `busctl`), GLib (`gdbus`) and
-Python 3 for the `rise` command. Optional: `mpv` for fade-in, folders and URLs (`sudo pacman -S mpv`). Without it Rise
+Python 3 for the `rise` command. Optional: `mpv` (from the Arch repos) for fade-in, folders and URLs. Without it Rise
 plays the system alarm sound.
 
 ### Remove
